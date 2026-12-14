@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>母图工坊 | 睿成智盈</title>
+<link rel="icon" href="/static/logo.svg"><link rel="stylesheet" href="/static/css/gallery.css">
+  <link rel="stylesheet" href="/static/css/azure.css">
+<script defer src="/static/js/studio.js"></script>
+  <script defer src="/static/js/motion.js"></script><script defer src="/static/js/channels.js"></script>
+<script defer src="/static/js/scenes.js"></script>
+<script defer src="/static/js/mother.js"></script></head>
+<body data-page="mother">
+<header class="studio-header"></header>
+<main class="studio-main">
+  <div class="page-heading-bar">
+    <div><h1>母图工坊</h1><p class="page-lead">选一套场景，逐张反推制作母图，再用白底图换鞋。</p></div>
+    <div class="toolbar-inline"><a id="manual-upload" class="btn" href="?upload=1">自建上传套系</a><button id="new-set" hidden>新建一套</button><select id="history" aria-label="查看母图批次"><option value="">历史批次</option></select></div>
+  </div>
+  <p id="notice" role="status"></p>
+  <section id="scene-chooser" hidden></section>
+  <div class="toolbar-inline" id="scene-bar" hidden></div>
+  <div class="ref-work" id="workspace" hidden>
+    <section class="studio-section" id="reference-panel">
+      <div class="row"><div class="toolbar-inline"><h2>参考图库</h2><span id="stats" class="archive-status">读取中…</span></div>
+        <div class="toolbar-inline"><button id="all-in-set">选整套</button><button id="manage" aria-pressed="false">管理图库</button>
+          <button id="upload">＋ 上传参考图</button><input type="file" multiple hidden id="files" accept="image/jpeg,image/png,image/webp,image/bmp">
+        </div>
+      </div>
+      <div class="ref-filters" id="groups" aria-label="按用途筛选"></div>
+      <div class="row ref-summary">
+        <span id="filter-info"></span>
+        <div class="toolbar-inline"><button id="pick-page" class="btn-compact">选中本页</button>
+          <button id="selected" class="btn-compact" aria-pressed="false">仅看已选</button>
+          <button id="hidden" class="btn-compact" aria-pressed="false" hidden>查看已隐藏</button>
+        </div>
+      </div>
+      <p class="scene-note" id="selection-tip" hidden></p>
+      <div id="refs" aria-busy="true"></div>
+      <div id="ref-pages" class="toolbar-inline" hidden><button id="back">上一页</button><span id="page"></span><button id="forward">下一页</button></div>
+    </section>
+    <aside><form id="make" class="studio-section">
+      <div class="row"><h2>制作设置</h2><button id="clear" type="button" class="btn-compact" disabled>清空已选</button></div>
+      <div class="ref-pair ref-sku">
+        <label>鞋型<select id="category" required></select></label>
+        <label>关联款号<select id="sku"></select></label>
+      </div>
+      <label id="upload-label" hidden>上传图的用途<select id="upload-group"></select></label>
+      <div class="ref-pair">
+        <label>人物脚部<select id="socks"><option value="bare">赤脚</option><option value="plain">普通短袜</option></select></label>
+        <label>参考程度<select id="fidelity"><option>70%</option><option selected>75%</option><option>80%</option></select></label>
+      </div>
+      <small id="variation"></small>
+      <small id="shoe-policy">手持、陈列、对比和细节图保留鞋子，换款时按原位替换。</small>
+      <div class="ref-pair">
+        <label>制作张数<input type="number" min="1" max="50" id="amount" value="1" required></label>
+        <label>场景与穿搭<select id="unify"><option value="each">分别沿用</option><option value="same">跟随首张全身图</option></select></label>
+      </div>
+      <small id="repeat" hidden></small>
+      <label>视觉 Agent<select id="agent-choice" required><option value="">读取中…</option></select></label>
+      <label>母图出图通道<select id="channel-choice" required><option value="">读取中…</option></select></label>
+      <button class="btn-primary" id="start" disabled>请选择参考图</button>
+      <output id="make-error" role="alert"></output>
+      <a class="ref-link" target="_blank" rel="noopener" href="/channels">配置视觉服务与 API Key ↗</a>
+      <small>每图独立请求。母图阶段只使用参考图，白底鞋图在最后一步加入。</small>
+    </form></aside>
+  </div>
+  <section id="result" hidden>
+    <div class="studio-section">
+      <div class="row"><h2 id="result-title">候选母图</h2>
+        <div class="toolbar-inline batch-controls">
+          <span id="progress" aria-live="polite"></span>
+          <button id="pause-batch" type="button" hidden>暂停本套</button>
+        </div>
+      </div>
+      <p id="pause-state" role="status" hidden></p>
+      <progress id="meter" class="gallery-progress" aria-label="已完成的母图"></progress>
+      <p id="source-info"></p>
+      <div id="retry-panel" hidden>
+        <div><strong id="retry-reason"></strong><p id="retry-hint" role="status"></p></div>
+        <div class="toolbar-inline">
+          <button class="btn-primary" id="retry-one">先试一张</button>
+          <button id="retry-all">重试未完成项</button>
+        </div>
+      </div>
+      <div id="apply" hidden>
+        <div class="ref-apply">
+          <label>换鞋范围<select id="scope"><option value="all">全部成功图（排除淘汰）</option><option value="kept">仅保留的母图</option></select></label>
+          <label>白底图款号<select id="target"></select></label>
+          <label>换鞋通道<select id="swap-choice"></select></label>
+          <button class="btn-primary" id="send">批量换鞋</button>
+        </div>
+        <div id="add-sku" class="ref-apply" hidden>
+          <label>新款号<input id="code" maxlength="64" placeholder="填写款号"></label>
+          <label>实拍视角<select id="slot"></select></label>
+          <label>上传白底图<input id="white" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        </div>
+        <div id="white-view" class="toolbar-inline"></div>
+        <label id="alt-color" hidden>同款异色白底图<input id="alternate" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <p id="swap-error" role="alert"></p>
+      </div>
+    </div>
+    <div class="review-grid" id="cards"></div>
+  </section>
+</main>
+<dialog class="lightbox-dialog" id="zoom" closedby="any">
+  <div class="lightbox-head"><strong id="zoom-title">参考图</strong><form method="dialog"><button>关闭</button></form></div>
+  <div class="lightbox-body"><img alt="查看大图"></div>
+</dialog>
+<dialog id="analysis-view" class="style-dialog" aria-label="逐图反推记录">
+  <div class="row"><h2>逐图反推记录</h2><form method="dialog"><button>关闭</button></form></div>
+  <div class="style-layout"><img alt="原始参考图"><p></p></div>
+</dialog>
+</body></html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="228 214 1020 936" role="img" aria-label="睿成智盈">
+<defs>
+ <linearGradient id="fold" x2="0" y2="1"><stop stop-color="#9bd8ff"/><stop offset=".54" stop-color="#4087fb"/><stop offset="1" stop-color="#0c41c4"/></linearGradient>
+ <linearGradient id="loop" x2=".96" y2=".15"><stop stop-color="#123cb8"/><stop offset=".63" stop-color="#1a72dc"/><stop offset="1" stop-color="#3aa1ef"/></linearGradient>
+ <linearGradient id="depth" x2=".2" y2="1"><stop stop-color="#296eff"/><stop offset="1" stop-color="#012c9a"/></linearGradient>
+ <linearGradient id="blue" x2="0" y2="1"><stop stop-color="#35c2ed"/><stop offset="1" stop-color="#0b43b7"/></linearGradient>
+ <linearGradient id="aqua"><stop stop-color="#20cbf5"/><stop offset="1" stop-color="#acf5ff"/></linearGradient>
+</defs>
+<path fill="url(#fold)" d="M273 820 554 336C640 190 850 181 938 337L1108 628Q1036 596 944 601L825 399C790 336 694 340 652 428L451 766Z"/>
+<path fill="url(#depth)" d="M283 1032C234 966 233 883 276 815 322 743 514 656 608 511L408 855C337 981 466 1023 532 940L605 971 454 1091Z"/>
+<path fill="url(#loop)" d="M283 1032C366 1062 448 1052 532 940L604 854C749 679 965 579 1126 682 959 648 850 766 761 863L670 973C557 1118 462 1159 329 1072Z"/>
+<path fill="url(#blue)" d="M795 905C929 1098 1142 1050 1138 881 1137 792 1029 741 937 751L1172 732C1261 914 1212 1109 1026 1123 897 1133 810 1038 795 905Z"/>
+<path fill="url(#aqua)" d="M761 863C864 708 1026 626 1126 682 1227 731 1245 864 1215 954 1228 785 999 654 761 863Z"/>
+<path fill="#2ac9ef" d="M975 835Q985 880 1033 892Q987 903 975 950Q962 903 917 892Q963 879 975 835"/>
+</svg>

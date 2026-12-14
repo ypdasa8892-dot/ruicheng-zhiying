@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通道设置 | 睿成智盈</title>
+  <link rel="icon" href="/static/logo.svg">
+  <script defer src="/static/js/studio.js"></script>
+  <script defer src="/static/js/motion.js"></script>
+<link rel="stylesheet" href="/static/css/gallery.css">
+  <link rel="stylesheet" href="/static/css/azure.css">
+<script defer src="/static/js/setup.js"></script>
+<script defer src="/static/js/channels.js"></script></head>
+<body data-page="channels"><header class="studio-header"></header>
+<main class="studio-main"><h1>通道设置</h1>
+<p class="page-lead">反推与出图可分别使用本机或云端服务。换设备后，先检查本机环境。</p>
+<section class="studio-section device-check" aria-labelledby="device-title">
+  <div class="row"><h2 id="device-title">本机环境</h2><button id="recheck" type="button">重新检查</button></div>
+  <p id="device-report" role="status">正在检查本机文件和出图连接…</p>
+  <details><summary>换设备或更改安装位置</summary>
+    <p id="device-root"></p>
+    <p>如未找到安装目录，在项目根目录的「ComfyUI路径.txt」中填写 main.py 所在的文件夹，保存后重新检查。检查只核对文件和服务连接，不运行模型。</p>
+    <p>没有安装本机模型时，可选择本机 Agent 或云端视觉服务，再选择可用的出图通道。</p>
+  </details>
+</section>
+<div id="channels" class="setup-pair" aria-busy="true"></div>
+<p id="channel-error" role="alert"></p>
+<p class="setup-foot">密钥保存在本机数据库。保存设置不会出图。使用云端服务会发送对应的图片和文字，可能产生费用。</p>
+<template id="channel-card">
+<form class="studio-section connection">
+  <div class="row"><h2></h2><span class="setup-state"></span></div>
+  <p></p>
+  <label>使用服务<select name="provider"></select></label>
+  <div class="config-fields">
+    <label class="key-field">API Key<input type="password" autocomplete="new-password" name="secret" placeholder="粘贴服务商提供的密钥"></label>
+    <button type="button" class="discover">读取本机模型</button>
+    <label class="model-field">模型名称<input name="service" placeholder="选择或输入模型名"></label>
+    <details><summary>高级设置</summary><div class="advanced">
+    <label>接口地址<input type="url" name="base_url" required></label>
+    <small></small></div></details>
+  </div>
+  <output role="status"></output>
+  <div class="toolbar-inline"><button type="submit" value="default" class="btn-primary">保存并使用</button>
+  <button type="submit" value="disable">停用</button></div>
+</form></template>
+</main></body></html>

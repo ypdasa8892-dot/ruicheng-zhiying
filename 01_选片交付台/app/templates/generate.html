@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>套图编排 | 睿成智盈</title>
+  <link rel="icon" href="/static/logo.svg">
+  <script defer src="/static/js/studio.js"></script>
+  <script defer src="/static/js/motion.js"></script>
+  <link rel="stylesheet" href="/static/css/gallery.css">
+  <link rel="stylesheet" href="/static/css/azure.css">
+<script defer src="/static/js/channels.js"></script>
+</head>
+<body data-page="generate">
+  <header class="studio-header"></header>
+
+  <main class="studio-main has-sticky-footer">
+    <div class="page-heading-bar">
+      <div>
+        <h1 id="sku-heading">正在载入商品档案…</h1>
+        <p class="page-lead" id="sku-sub">核对鞋款信息，勾选场景并选择出图通道。</p>
+      </div>
+      <div class="toolbar-inline">
+        <button id="show-product" type="button">鞋款档案</button>
+        <button id="show-history" type="button">历史批次</button>
+        <button id="fill-set" hidden type="button" class="btn-primary" disabled>一键配齐套图</button>
+      </div>
+    </div>
+    <dialog id="product" closedby="any" aria-label="鞋款档案">
+      <div class="row"><h2>鞋款档案</h2><form method="dialog"><button>关闭</button></form></div>
+      <a id="btn-back-sku" href="/sku/new" class="btn btn-secondary">编辑档案</a>
+
+        <p class="section-hint" style="margin-block-end: 1rem;">点击任意白底图可放大核对鞋款细节。</p>
+        <div class="mini-slots-grid" id="mini-slots"></div>
+
+        <h3 style="font-size: 1.0625rem; font-weight: 600; margin: 1.5rem 0 0.625rem;">商品描述</h3>
+        <pre id="truth-preview" style="white-space: pre-wrap; font-family: inherit; font-size: 0.9375rem; line-height: 1.7; color: var(--ink-secondary); background: var(--bg-canvas); padding: 1rem; border: 1px solid var(--line-subtle); margin: 0;"></pre>
+    </dialog>
+    <dialog id="history-panel" closedby="any" aria-label="历史批次">
+      <div class="row"><h2>历史批次</h2><form method="dialog"><button>关闭</button></form></div>
+      <div id="history-batches" class="batch-history-list">正在读取批次…</div>
+    </dialog>
+
+    <!-- 实时进度面板（启动批量生成或查看进行中批次时展示） -->
+    <section id="progress-panel" class="progress-panel" hidden aria-live="polite">
+      <div class="progress-head">
+        <div>
+          <h2 id="progress-title" class="progress-title">正在后台按序制作场景套图…</h2>
+          <p id="progress-sub" class="field-helper" style="margin: 0.25rem 0 0;">任务已安全写入本地队列，页面自动轮询刷新，刷新浏览器不会中断进度。</p>
+        </div>
+        <div class="toolbar-inline">
+          <span id="progress-percent" class="progress-percent">0%</span>
+          <a id="btn-open-board" href="#" class="btn btn-primary" style="min-height: 46px; padding-block: 0.5rem;">
+            进入选片交付
+          </a>
+        </div>
+      </div>
+      <progress id="batch-progress-bar" class="gallery-progress" value="0" max="100"></progress>
+    </section>
+
+    <section id="scene-chooser" hidden></section>
+  <div class="toolbar-inline" id="scene-bar" hidden></div>
+  <div class="planner" hidden>
+      <aside id="outline" class="studio-section">
+        <div class="row"><h2>套图清单</h2><strong id="plan-count"></strong>
+          <button type="button" id="expand-plan" aria-expanded="false">查看分组</button>
+        </div>
+        <progress class="gallery-progress" id="plan-progress" max="22" value="0" aria-label="套图选择进度"></progress>
+        <p class="auto-tip">推荐数量可超选，选好后点下一步</p>
+        <div id="steps" role="group" aria-label="选择拍摄用途"></div>
+        <div class="reserved"><strong>详情页生成</strong><span>预留 5 张</span><small>第 1–4 张为分段，第 5 张为整页缩略图。模板待接入</small></div>
+      </aside>
+      <section class="studio-section" id="stage" aria-label="分组选择">
+        <div class="row">
+          <h2 id="pool-heading" tabindex="-1">正在分类读取底图…</h2>
+          <div id="quantity" hidden>推荐张数
+            <button id="less" aria-label="减少本组目标">−</button>
+            <strong id="target-size"></strong>
+            <button id="more" aria-label="增加本组目标">+</button>
+          </div>
+          <button id="btn-toggle-pool" class="btn-compact" hidden>返回编排</button>
+        </div>
+        <p id="tpl-count-hint" class="section-hint" role="status"></p>
+        <div id="colors" hidden>
+          <label class="btn bulk"><span id="color-label">上传异色实拍</span>
+            <input type="file" id="color-file" accept="image/jpeg,image/png,image/webp,image/bmp">
+          </label>
+          <img id="color-img" alt="异色参考" hidden>
+          <small>请上传同款另一配色的白底图。缺少实拍可跳过本组。</small>
+        </div>
+        <button type="button" id="filter-button" aria-expanded="false" hidden>筛选候选</button>
+        <div id="filters" hidden>
+          <select id="scene" aria-label="参考场景"></select>
+          <select id="angle" aria-label="拍摄角度"></select>
+          <button id="only-picked" aria-pressed="false">仅看已选</button>
+          <button id="clear-group">清空本组</button>
+        </div>
+        <div id="tpl-grid" aria-busy="true"></div>
+        <div id="scene-pages" hidden>
+          <button id="back-page">上一页</button>
+          <span id="page-position"></span>
+          <button id="forward-page">下一页</button>
+        </div>
+        <div id="live-batch-grid" class="template-pool-grid" hidden></div>
+      </section>
+    </div>
+    <div id="generation-bar" class="sticky-delivery-bar" hidden>
+      <div class="sticky-delivery-inner">
+        <div class="toolbar-inline">
+          <button id="prev-step">上一步</button>
+          <button id="review-plan">预览套图</button>
+          <strong id="step-count" aria-live="polite"></strong>
+        </div>
+        <div id="next-actions" class="toolbar-inline">
+          <button id="skip">跳过本组</button>
+          <button id="fill-group">自动配齐本组</button>
+          <button id="next-step" class="btn-primary">下一步</button>
+        </div>
+        <div id="submit-actions" class="toolbar-inline generation-actions" hidden>
+          <label id="swap-provider">出图通道<select id="channel-choice" name="provider"><option value="">正在读取…</option></select></label>
+          <button type="button" id="btn-start-batch" class="btn-primary" disabled>开始出图</button>
+        </div>
+        <div id="feedback" role="status" hidden></div>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-head">
+      <strong id="lightbox-title">原图细节检视</strong>
+      <form method="dialog">
+        <button type="submit" class="btn-compact">关闭 (Esc)</button>
+      </form>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" alt="细节大图">
+    </div>
+  </dialog>
+
+  <script src="/static/js/scenes.js" defer></script>
+  <script src="/static/js/generate.js" defer></script>
+</body>
+</html>

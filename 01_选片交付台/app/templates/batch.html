@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>选片交付 | 睿成智盈</title>
+  <link rel="icon" href="/static/logo.svg">
+  <script defer src="/static/js/studio.js"></script>
+  <script defer src="/static/js/motion.js"></script>
+  <link rel="stylesheet" href="/static/css/gallery.css">
+  <link rel="stylesheet" href="/static/css/azure.css">
+</head>
+<body data-page="batch">
+  <header class="studio-header"></header>
+
+  <main class="studio-main has-sticky-footer">
+    <div class="page-heading-bar">
+      <div>
+        <h1 id="batch-heading">正在载入选片看板…</h1>
+        <p class="page-lead" id="batch-sub">点击图片放大检查细节，勾选后可放大、打包或生成交付链接。</p>
+      </div>
+      <div class="toolbar-inline">
+        <span id="board-status" class="archive-status" role="status" aria-live="polite">正在同步批次状态…</span>
+        <button type="button" id="btn-filter-selected" class="btn-compact" aria-pressed="false">仅看已入选</button>
+        <button type="button" id="btn-select-all-done" class="btn-compact">全选成图</button>
+      </div>
+    </div>
+
+    <!-- 选片交付大网格 -->
+    <section aria-label="成图审阅画廊">
+      <div class="review-grid" id="review-grid"></div>
+    </section>
+  </main>
+
+  <!-- 底部悬浮交付条 -->
+  <aside class="sticky-delivery-bar" aria-label="交付汇总操作条">
+    <div class="sticky-delivery-inner">
+      <div class="selected-summary">
+        已选 <strong id="selected-count">0</strong> 张
+        <span id="batch-total-hint" class="field-helper" style="margin-inline-start: 0.75rem;"></span>
+      </div>
+      <div class="delivery-actions">
+        <button type="button" id="btn-delivery-link" class="btn btn-secondary">
+          生成交付链接
+        </button>
+        <button type="button" class="btn btn-secondary" id="hd">高清放大</button>
+        <button type="button" id="btn-download-zip" class="btn btn-primary">
+          下载 ZIP
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 原生细节放大检视弹窗（检查鞋扣、走线、透视） -->
+  <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-head">
+      <strong id="lightbox-title">成图细节检视</strong>
+      <div class="toolbar-inline">
+        <button type="button" id="lb-toggle-select" class="btn-compact">入选交付</button>
+        <button type="button" id="lb-redo-btn" class="btn-compact">重做这张</button>
+        <form method="dialog" style="margin: 0;">
+          <button type="submit" class="btn-compact">关闭 (Esc)</button>
+        </form>
+      </div>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" alt="成图细节放大">
+    </div>
+    <div class="lightbox-nav-bar">
+      <button type="button" id="lb-prev" class="btn-compact">← 上一张</button>
+      <span id="lb-meta" class="field-helper"></span>
+      <button type="button" id="lb-next" class="btn-compact">下一张 →</button>
+    </div>
+  </dialog>
+
+  <!-- 免登录交付链接弹窗 -->
+  <dialog id="delivery-dialog" class="lightbox-dialog" closedby="any" aria-labelledby="delivery-title" style="max-width: 620px; width: 92vw;">
+    <div class="lightbox-head">
+      <strong id="delivery-title">免登录交付链接已生成</strong>
+      <form method="dialog" style="margin: 0;">
+        <button type="submit" class="btn-compact">关闭</button>
+      </form>
+    </div>
+    <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+      <p style="margin: 0; color: var(--ink-secondary); font-size: 0.9375rem;">
+        本机打开链接即可浏览和下载入选图片。分享给其他设备时请使用 ZIP。
+      </p>
+      <input type="text" id="delivery-url-input" readonly aria-label="免登录交付链接">
+      <div class="toolbar-inline" style="justify-content: flex-end;">
+        <a id="delivery-open-link" href="#" target="_blank" rel="noopener" class="btn-compact">新窗口预览交付页</a>
+        <button type="button" id="btn-copy-delivery" class="btn btn-primary" style="min-height: 44px; padding: 0.5rem 1.25rem;">复制链接</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/js/batch.js" defer></script>
+</body>
+</html>
