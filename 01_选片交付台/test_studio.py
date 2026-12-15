@@ -633,7 +633,10 @@ class Studio(unittest.TestCase):
             send.return_value = json.dumps({"choices":[{"message":{"content":description}}]}).encode()
             job = self.run_one("mother")
             self.assertIn(f"错步{i}",job["prompt_used"])
-            self.assertIn("普通纯色短袜",job["prompt_used"])
+            self.assertIn("保留全部原鞋占位",job["prompt_used"])
+            self.assertNotIn("普通纯色短袜",job["prompt_used"])
+            self.assertEqual(seen[-1]["reference_fidelity"],75)
+            self.assertIn("斜射窗光",seen[-1]["negative_prompt"])
             self.assertIn("75%",job["prompt_used"])
             self.assertFalse(seen[-1]["shoe_image_paths"])
             self.assertEqual(seen[-1]["base_image_path"].name,Path(upload).name)
@@ -649,6 +652,8 @@ class Studio(unittest.TestCase):
         for _ in range(2):
             job=self.run_one("swap")
             self.assertNotIn("后来改的款",job["prompt_used"])
+            self.assertIn("原位替换",job["prompt_used"])
+            self.assertNotIn("reference_fidelity",seen[-1])
             self.assertEqual(seen[-1]["shoe_image_paths"],[self.shoe])
             self.assertEqual(seen[-1]["base_image_path"].parent,db.UPLOAD_DIR/"mothers")
         self.assertEqual(db.get_batch_with_images(task)["status"],"done")
@@ -658,7 +663,8 @@ class Studio(unittest.TestCase):
         job=self.run_one("mother")
         self.assertNotIn("白墙",job["prompt_used"])
         self.assertIn("绿墙",job["prompt_used"])
-        self.assertIn("赤脚",job["prompt_used"])
+        self.assertIn("牛仔裤",job["prompt_used"])
+        self.assertNotIn("赤脚",job["prompt_used"])
 
     def test_batch_pause_and_resume(self):
         from app import reference
@@ -706,14 +712,180 @@ class Studio(unittest.TestCase):
         self.assertFalse(mother.detail(bid)["is_paused"])
         self.request(url,dict(paused=True),status=409)
 
+    def test_reference_defaults_and_flat_light(self):
+        from app import reference as ref
+        page=self.request("/mother-studio").decode()
+        self.assertIn("<option selected>70%</option>",page)
+        self.assertNotIn('id="socks"',page)
+        self.assertIn("大件家具不换色",page)
+        self.assertIn("品类不变",page)
+        self.assertEqual(self.request("/api/meta")["scene_policy"],ref.SCENE_POLICY)
+        upload=self.request("/api/reference-upload",{},file="file")["url"]
+        data=dict(category=CAT, references=[upload],provider="comfyui",agent="comfyui")
+        bid=self.request("/api/reference-batches",data)["id"]
+        settings=mother.detail(bid)["settings"]
+        self.assertEqual((settings["fidelity"],settings["socks"]),(70,"keep"))
+        obs=dict(zip(ref.LABELS,("半身，背景为深色置物架，右侧有包包","平视","手指轻托鞋跟，窗光斜射","衬衫","木柜","左侧暖色窗光")))
+        for group in scenes.GROUPS:
+            with self.subTest(group=group):
+                instruction=ref.instruction_for(group)
+                self.assertIn("保留鞋的占位",instruction)
+                self.assertIn("自然漫射平光",instruction)
+                prompt=ref.compose(obs,dict(group=group),settings,1,obs)
+                for word in ["整体观感与原图约70%相似","手指轻托鞋跟","原鞋占位","不额外遮挡","均匀柔和","自然漫射平光",
+                             "中性白平衡","低反差","接触阴影","不复刻","无字素面"]:
+                    self.assertIn(word,prompt)
+                self.assertNotRegex(prompt,"侧窗光影|左侧暖色|窗光斜射|镜头略|降低约|赤脚|脱鞋|留白区域|燕麦|浅灰蓝|深色置物架|包包")
+                for word in ["直射光束","斜射窗光","条纹光斑","强对比","硬阴影","过曝高光","死黑","偏色","乱码"]:
+                    self.assertIn(word,ref.negative_for(group))
+
+    def test_fidelity_targets_overall_resemblance(self):
+        from app import reference as ref
+        obs=dict(景别="近景",视角="侧视",姿势="手指轻托鞋跟",服装="衬衫",场景="桌面",光线="左侧暖色窗光")
+        for group in scenes.GROUPS:
+            for pct, cue in [(70,"可见的同色材质"), (75,"适度调整"), (80,"材质的细节变化")]:
+                with self.subTest(group=group, fidelity=pct):
+                    text=ref.compose(obs,dict(group=group),dict(fidelity=pct),1,None)
+                    self.assertEqual(re.findall(r"\d+%",text),[f"{pct}%"])
+                    self.assertIn(f"整体观感与原图约{pct}%相似",text)
+                    self.assertNotRegex(text,"锁定|距画面四边|完全不变|不移动或缩放|左侧暖色窗光")
+                    for term in (cue,"保留原有固有色","构图关系","手指轻托鞋跟","保留全部原鞋占位",ref.FLAT_LIGHT):
+                        self.assertIn(term,text)
+
+    def test_legacy_resume_reuses_observation(self):
+        upload=self.request("/api/reference-upload",{},file="file")["url"]
+        data=dict(category=CAT, references=[upload],provider="comfyui",agent="comfyui")
+        bid=self.request("/api/reference-batches",data)["id"]
+        obs=dict(景别="中景",视角="平视",姿势="抬腿",服装="长裤",场景="街角",光线="旧窗光")
+        with db.get_conn() as c:
+            c.execute("""UPDATE MotherBatch SET vision_settings=json_set(vision_settings,'$.socks','bare')
+                         WHERE id=?""",(bid,))
+            c.execute("UPDATE MotherCandidate SET recipe_json=?,prompt_used=? WHERE batch_id=?",
+                      (json.dumps(dict(observed=obs)),"赤脚，左侧暖色窗光",bid))
+        async def render(**kw):
+            self.assertIn("保留全部原鞋占位",kw["prompt_text"])
+            self.assertNotIn("左侧暖色窗光",kw["prompt_text"])
+            return await self.worker._comfy.generate_mother_image("",kw["seed"],kw["out_dir"])
+        self.worker._comfy.swap_shoes=render
+        with patch("app.reference.describe") as describe:
+            job=self.run_one("mother")
+            describe.assert_not_called()
+        self.assertIn("抬腿",job["prompt_used"])
+        self.assertEqual(mother.detail(bid)["status"],"done")
+
+    def test_resume_updates_rigid_prompt_without_another_vision_call(self):
+        upload=self.request("/api/reference-upload",{},file="file")["url"]
+        data=dict(category=CAT,references=[upload],provider="comfyui",agent="comfyui",fidelity=75)
+        bid=self.request("/api/reference-batches",data)["id"]
+        obs=dict(景别="全身",视角="平视",姿势="错步",服装="长裙",场景="街角",光线="自然光")
+        with db.get_conn() as c:
+            c.execute("UPDATE MotherCandidate SET recipe_json=?,prompt_used=? WHERE batch_id=?",
+                      (json.dumps(dict(observed=obs)),"锁定约75%核心构图",bid))
+        async def render(**kw):
+            return await self.worker._comfy.generate_mother_image("",kw["seed"],kw["out_dir"])
+        self.worker._comfy.swap_shoes=render
+        with patch("app.reference.describe") as describe:
+            job=self.run_one("mother")
+            describe.assert_not_called()
+        self.assertIn("整体观感与原图约75%相似",job["prompt_used"])
+        self.assertIn("错步",job["prompt_used"])
+        self.assertNotIn("锁定",job["prompt_used"])
+        self.assertEqual(mother.detail(bid)["status"],"done")
+
+    def test_handheld_shoe_lining_is_not_a_foot(self):
+        from app import reference as ref
+        obs=dict(景别="俯拍特写，主体为一只脚穿拖鞋",视角="俯拍，强调脚背",姿势="脚跟隐于鞋口内，手指按在鞋头边缘",
+                 服装="深色衣袖，脚趾露在鞋内",场景="浅灰色桌面与黑色包装盒",光线="暖色调")
+        text=ref.compose(obs,dict(group="人鞋互动"),{},123,None)
+        self.assertIn("手指轻触鞋头边缘",text)
+        self.assertIn("空鞋保留完整鞋垫",text)
+        self.assertNotRegex(text,"脚穿|脚背|脚跟隐于|脚趾|暖色调")
+        self.assertIn("不能把鞋垫或手指当作脚",ref.instruction_for("人鞋互动"))
+
+    def test_scene_colors_and_prop_categories(self):
+        from app import reference as ref
+        for scene in ("白墙，灰色地板，黑色展示柜，小件为棕色手提包和灰色鞋盒",
+                      "蓝色墙壁，胡桃木桌面，摆放两只花瓶和一册杂志",
+                      "街景，青砖墙与石板路，长椅上放有浅色靠垫"):
+            for pct in (70,75,80):
+                with self.subTest(scene=scene, pct=pct):
+                    obs=dict(景别="中景",视角="正面",姿势="手指轻触鞋跟",服装="长裙",
+                             场景=scene+"，左侧暖色窗光，建议换成金属圆环",光线="斜光")
+                    anchor=dict(obs,场景="紫色砖墙，橙色边柜")
+                    text=ref.compose(obs,dict(group="人物姿态"),dict(fidelity=pct),42,anchor)
+                    self.assertIn(scene,text)
+                    for rule in ("沿用原场景","逐项保留原有固有色","只允许调整款式与材质",
+                                 "保留各自的具体品类","可换色","款式只可轻微调整","不得跨品类替换"):
+                        self.assertIn(rule,text)
+                    self.assertNotRegex(text,"紫色砖墙|橙色边柜|左侧暖色窗光|金属圆环|协调配色|移除闲置|轮换布景")
+        self.assertIn("固有色",ref.instruction_for("单款陈列"))
+        self.assertIn("具体品类",ref.instruction_for("人鞋互动"))
+        self.assertIn("大件家具变色",ref.negative_for("全身穿搭"))
+        self.assertIn("装饰物品类改变",ref.negative_for("单款陈列"))
+
+    def test_decor_edits_target_only_existing_small_items(self):
+        from app import reference as ref
+        for scene in ("灰墙，黑色大件家具，蓝色地砖","无花瓶，未见手提包","疑似陶罐，落地花瓶"):
+            self.assertEqual(ref.decor_edit(scene,42),"")
+        edits={ref.decor_edit("米白墙，深色木地板，矮柜上有玻璃花瓶",seed) for seed in range(14)}
+        self.assertGreater(len(edits),1)
+        for edit in edits:
+            self.assertIn("这件花瓶",edit)
+            self.assertNotRegex(edit,"托盘|手提包|木地板|矮柜")
+        self.assertNotIn("新颜色",ref.variation({"场景":"手提包"},dict(group="细节特写"),75,1))
+
+    def test_empty_or_ambiguous_scene(self):
+        from app import reference as ref
+        for seed in range(10):
+            text=ref.variation({"场景":"直射光斑，建议添加花瓶"},dict(group="细节特写"),80,seed)
+            self.assertNotRegex(text,"直射光斑|花瓶|协调配色")
+            self.assertIn("没有小件就留空",text)
+            self.assertIn("无法判断的物品保持原样",text)
+            self.assertIn("不增加道具",text)
+
+    def test_resume_discards_previous_scene_palette(self):
+        from app import reference as ref
+        upload=self.request("/api/reference-upload",{},file="file")["url"]
+        data=dict(category=CAT,references=[upload],provider="comfyui",agent="comfyui",fidelity=80)
+        bid=self.request("/api/reference-batches",data)["id"]
+        obs=dict(景别="中景",视角="侧面",姿势="抬腿",服装="长裤",场景="黑色书柜，右侧有手提包",光线="柔光")
+        old=dict(observed=obs,fidelity_mode="overall",scene="青瓷砖台面")
+        with db.get_conn() as c:
+            c.execute("UPDATE MotherCandidate SET recipe_json=?,prompt_used=? WHERE batch_id=?",
+                      (json.dumps(old),"换成青瓷砖台面和金属圆环",bid))
+        async def render(**kw):
+            return await self.worker._comfy.generate_mother_image("",kw["seed"],kw["out_dir"])
+        self.worker._comfy.swap_shoes=render
+        with patch("app.reference.describe") as describe:
+            job=self.run_one("mother")
+            describe.assert_not_called()
+        self.assertIn("黑色书柜，右侧有手提包",job["prompt_used"])
+        self.assertNotRegex(job["prompt_used"],"青瓷砖|金属圆环")
+        with db.get_conn() as c:
+            recipe=json.loads(c.execute("SELECT recipe_json FROM MotherCandidate WHERE batch_id=?",(bid,)).fetchone()[0])
+        self.assertEqual(recipe["scene_policy"],ref.SCENE_POLICY)
+        self.assertEqual(recipe["observed"],obs)
+
+    def test_reference_workflow_guidance(self):
+        from app import reference as ref
+        client=ComfyUIClient()
+        neg=ref.negative_for("全身穿搭")
+        for pct,expected in [(70,1.35),(75,1.25),(80,1.15),(None,1)]:
+            graph=client.build_api_prompt(uploaded_images=["scene.png"] if pct else ["base.png","shoe.png"],
+                prompt_text="保留鞋位",negative_prompt=neg,seed=11,reference_fidelity=pct)
+            self.assertEqual(graph["62"]["inputs"]["cfg"],expected)
+            self.assertEqual(graph["62"]["inputs"]["negative"],["125",1])
+            self.assertEqual(graph["125"]["inputs"]["negative_prompt"],neg)
+            self.assertEqual(graph["122"]["inputs"]["比例"],"原始比例")
+
     def test_product_positions_and_prompt(self):
         from app import reference
         obs=dict(zip(reference.LABELS,("特写","侧面","一只手托棕色绒面乐福鞋，另一只在鞋盒上","针织衫","灰色桌面与黑色鞋盒","斜光")))
         for group in reference.PRODUCT:
             prompt=reference.compose(obs,dict(group=group,order=0),dict(socks="bare",fidelity=75),1,None)
-            self.assertIn("至少保留一只",prompt)
+            self.assertIn("保留全部原鞋占位",prompt)
             self.assertIn("另一只在鞋盒上",prompt)
-            self.assertIn("浅橡木",prompt)
+            self.assertIn("灰色桌面与黑色鞋盒",prompt)
             self.assertNotIn("赤脚",prompt)
             self.assertNotIn("鞋子",reference.negative_for(group))
             text,_=reference.final_prompt(dict(shot_group=group,shot_plan=json.dumps(dict(

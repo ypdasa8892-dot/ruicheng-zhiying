@@ -3,34 +3,87 @@
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const ease="cubic-bezier(.18,.78,.22,1)";
   const animate=(node,frames,duration)=>!reduced.matches && node.animate(frames,{duration,easing:ease});
-  function launch() {
+  async function launch() {
     const mark=document.querySelector(".brand-mark img");
-    if (!mark || reduced.matches || document.hidden) return;
+    if (!mark || !mark.animate || reduced.matches || document.hidden) return;
     try {
-      if(sessionStorage.getItem("rczy-boot")) return;
+      if (sessionStorage.getItem("rczy-boot")) return;
       sessionStorage.setItem("rczy-boot","1");
     } catch { return; }
+
     const cover=document.createElement("div");
     cover.className="brand-intro";
     cover.setAttribute("aria-hidden","true");
-    cover.innerHTML='<img src="/static/logo.svg" alt=""><strong>睿成智盈</strong>';
+    cover.innerHTML='<div class="intro-light"><i></i></div><div class="intro-symbol"></div><strong>睿成智盈</strong>';
+    const [light,symbol,word]=cover.children;
+    const logo=mark.cloneNode();
+    symbol.append(logo);
     document.body.append(cover);
-    const logo=cover.firstChild;
-    const a=logo.getBoundingClientRect(),b=mark.getBoundingClientRect();
-    const dx=b.x+b.width/2-a.x-a.width/2,dy=b.y+b.height/2-a.y-a.height/2;
-    const flight=logo.animate([
-      {opacity:0,transform:"scale(.68) translateY(18px)",clipPath:"inset(100% 0 0)"},
-      {opacity:1,transform:"scale(1.04)",clipPath:"inset(0)",offset:.35},
-      {transform:"scale(1)",offset:.58},
-      {transform:"translate("+dx+"px,"+dy+"px) scale("+b.width/a.width+")",clipPath:"inset(0)"}],
-      {duration:1050,easing:"cubic-bezier(.36,.06,.25,1)"});
-    cover.lastChild.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none",offset:.38},{opacity:1,offset:.7},{opacity:0}],{duration:640,delay:110,fill:"both",easing:ease});
-    cover.animate([{opacity:1},{opacity:0}],{delay:700,duration:340,fill:"forwards"});
-    const finish=()=>cover.remove();
-    flight.onfinish=finish;
-    document.addEventListener("pointerdown",finish,{once:true,capture:true});
-    addEventListener("keydown",finish,{once:true});
-    addEventListener("pagehide",finish,{once:true});
+
+    const listeners=new AbortController();
+    const options={signal:listeners.signal,capture:true};
+    function finish() {
+      listeners.abort();
+      cover.remove();
+      mark.classList.remove("intro-destination");
+    }
+    function skip(event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      finish();
+    }
+    mark.classList.add("intro-destination");
+    cover.addEventListener("click",skip,options);
+    window.addEventListener("keydown",skip,options);
+    for (const event of ["pagehide","resize","scroll"]) window.addEventListener(event,finish,{signal:listeners.signal});
+    reduced.addEventListener("change",finish,options);
+    document.addEventListener("visibilitychange",finish,options);
+
+    // 先绘制底色，等 SVG 解码和首帧布局完成再开始计时。等待期间也能跳过。
+    try {
+      await logo.decode();
+      // 冷启动时合成器可能在前几次 rAF 之后才真正送出首帧。
+      const until=performance.now()+1000;
+      if (window.PerformanceObserver?.supportedEntryTypes?.includes("paint")) {
+        while (!performance.getEntriesByType("paint").length && performance.now()<until) {
+          if (listeners.signal.aborted) return;
+          await new Promise(requestAnimationFrame);
+        }
+      }
+      await new Promise(requestAnimationFrame);
+    } catch { finish(); return; }
+    if (listeners.signal.aborted) return;
+    const a=logo.getBoundingClientRect(), b=mark.getBoundingClientRect();
+    if (!b.width || !a.width) { finish(); return; }
+    const dx=b.x+b.width/2-a.x-a.width/2, dy=b.y+b.height/2-a.y-a.height/2;
+    const end=`translate(${dx}px,${dy}px) scale(${b.width/a.width},${b.height/a.height})`;
+    cover.classList.add("playing");
+    // 共享线性时间轴，640 ms 入场、520 ms 定格。背景单独淡出，标志保持实色。
+    const track=(node,frames)=>node.animate(frames,{duration:2000,fill:"both"});
+    track(light.firstChild,[
+      {opacity:.12,easing:ease},
+      {opacity:1,offset:.5},
+      {opacity:.55}
+    ]);
+    track(light,[
+      {opacity:1,offset:.73,easing:"cubic-bezier(.55,0,.28,1)"},
+      {opacity:0}
+    ]);
+    track(word,[
+      {opacity:0,transform:"translateY(12px)"},
+      {opacity:0,transform:"translateY(12px)",offset:.09,easing:ease},
+      {opacity:1,transform:"none",offset:.32},
+      {opacity:1,transform:"none",offset:.58,easing:"ease-in"},
+      {opacity:0,transform:"translateY(-8px)",offset:.71},
+      {opacity:0,transform:"translateY(-8px)"}
+    ]);
+    const flight=track(symbol,[
+      {opacity:0,transform:"translateY(16px) scale(.86)",easing:ease},
+      {opacity:1,transform:"translateY(0) scale(1)",offset:.32},
+      {opacity:1,transform:"translateY(0) scale(1)",offset:.61,easing:"cubic-bezier(.56,0,.16,1)"},
+      {opacity:1,transform:end}
+    ]);
+    flight.onfinish=flight.oncancel=finish;
   }
   launch();
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

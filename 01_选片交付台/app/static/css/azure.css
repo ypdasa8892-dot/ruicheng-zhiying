@@ -60,7 +60,9 @@ input,textarea,select {transition:box-shadow .18s,border-color .18s,background-c
 .ref-work aside {scrollbar-width:thin}
 #make h2,#stage h2 {font-size:18px}
 #make .ref-link {font-weight:540}
-#make #variation,#make #shoe-policy {font-size:12px}
+#make #variation,#make #shoe-policy {font-size:13px;line-height:1.55;text-wrap:pretty}
+#make #variation {margin-top:-4px}
+#make #shoe-policy {margin-top:-8px}
 #make #start {position:sticky;bottom:0;z-index:2}
 .ref-filters {gap:6px}
 .ref-filters button {padding-inline:13px;border-radius:9px}
@@ -96,9 +98,28 @@ dialog::backdrop {background:#07193968;backdrop-filter:blur(9px)}
 .zoom-tools button[data-reset] {font-size:14px;min-width:92px;font-weight:600}
 .scene-versions .zoom-stage {height:50dvh;margin-top:12px;border-radius:12px}
 html:has(dialog[open]) {overflow:hidden}
-.brand-intro {position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:15px;background:radial-gradient(ellipse at center,#fff 8%,#eaf4ff);pointer-events:none;color:#102f60}
-.brand-intro img {width:99px;filter:drop-shadow(0 10px 16px #145bdd1c)}
-.brand-intro strong {font-size:26px;letter-spacing:.09em;padding-left:.09em}
+.brand-intro {
+  position:fixed;inset:0;z-index:2000;isolation:isolate;overflow:clip;touch-action:none;
+  display:grid;place-content:center;justify-items:center;gap:20px;cursor:pointer;
+  color:#102f60;user-select:none;
+}
+.intro-destination {visibility:hidden}
+.brand-intro:not(.playing) :is(.intro-symbol,strong) {opacity:0}
+.brand-intro:not(.playing) .intro-light i {opacity:.12}
+.intro-light,.intro-light i {position:absolute;inset:0}
+.intro-light {z-index:-1;background:radial-gradient(ellipse at center,#fff 12%,#eaf4ff)}
+.intro-light i {
+  background:linear-gradient(136deg,#a7d5ff66,transparent 42% 58%,#b4dfff70);
+}
+.intro-symbol {position:relative;width:clamp(92px,12vw,112px);aspect-ratio:1020/936}
+.intro-symbol img {width:100%;height:100%;display:block}
+.brand-intro.playing .intro-symbol::after {
+  content:"";position:absolute;inset:0;mask:url(/static/logo.svg) center / contain no-repeat;
+  background:linear-gradient(112deg,transparent 40%,#ffffffa8 50%,transparent 60%) 100% 0 / 320% 100%;
+  animation:brand-glint .72s .34s ease-in-out both;
+}
+@keyframes brand-glint {to {background-position:0 0}}
+.brand-intro strong {font-size:clamp(24px,3vw,30px);font-weight:750;line-height:1.2;letter-spacing:.12em;padding-left:.12em}
 @media (prefers-reduced-motion:no-preference) {
   @view-transition {navigation:auto}
   .studio-header {view-transition-name:studio-header}
@@ -139,6 +160,8 @@ html:has(dialog[open]) {overflow:hidden}
  .header-inner nav {gap:3px;padding:4px}
  .header-inner nav a {padding:5px;min-height:48px;flex:1}
  .brand-mark span {font-size:20px}
+ #make .ref-pair {grid-template-columns:1fr}
+ #make {padding:16px;gap:12px}
  .brand-mark img {width:37px;height:34px}
  .studio-section {border-radius:15px}
  .shot-zoom {min-width:44px;min-height:44px}

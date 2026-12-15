@@ -269,6 +269,7 @@ class ComfyUIClient:
         filename_prefix: str = "shoe_wb",
         disable_mask: bool = True,
         negative_prompt: str = "",
+        reference_fidelity: int | None = None,
         extra_lora: tuple[str, float] | None = None,
         object_info: dict[str, Any] | None = None,
     ) -> dict[str, dict[str, Any]]:
@@ -352,6 +353,9 @@ class ComfyUIClient:
             # 精准覆写业务动态输入
             if nid in active_image_map:
                 node_inputs["image"] = active_image_map[nid]
+            elif nid == 62 and reference_fidelity is not None:
+                # 原 Turbo 图 CFG=1 时负向分支不参与引导。仅参考图改绘小幅提高，保留原采样日程。
+                node_inputs["cfg"] = {70: 1.35, 75: 1.25, 80: 1.15}[reference_fidelity]
             elif nid == 67:
                 node_inputs["noise_seed"] = int(seed)
             elif nid == 83:
@@ -406,6 +410,7 @@ class ComfyUIClient:
         gen_id: int,
         model_image_path: Path | None = None,
         negative_prompt: str = "",
+        reference_fidelity: int | None = None,
         extra_lora: tuple[str, float] | None = None,
         disable_mask: bool = True,
     ) -> Path:
@@ -437,6 +442,7 @@ class ComfyUIClient:
             filename_prefix=prefix,
             disable_mask=disable_mask,
             negative_prompt=negative_prompt,
+            reference_fidelity=reference_fidelity,
             extra_lora=extra_lora,
             object_info=obj_info,
         )
@@ -525,6 +531,7 @@ class ComfyUIClient:
         gen_id: int,
         model_image_path: Path | None = None,
         negative_prompt: str = "",
+        reference_fidelity: int | None = None,
         extra_lora: tuple[str, float] | None = None,
         disable_mask: bool = True,
     ) -> Path:
@@ -538,6 +545,7 @@ class ComfyUIClient:
             gen_id=gen_id,
             model_image_path=model_image_path,
             negative_prompt=negative_prompt,
+            reference_fidelity=reference_fidelity,
             extra_lora=extra_lora,
             disable_mask=disable_mask,
         )

@@ -44,15 +44,12 @@
         <label>关联款号<select id="sku"></select></label>
       </div>
       <label id="upload-label" hidden>上传图的用途<select id="upload-group"></select></label>
-      <div class="ref-pair">
-        <label>人物脚部<select id="socks"><option value="bare">赤脚</option><option value="plain">普通短袜</option></select></label>
-        <label>参考程度<select id="fidelity"><option>70%</option><option selected>75%</option><option>80%</option></select></label>
-      </div>
-      <small id="variation"></small>
-      <small id="shoe-policy">手持、陈列、对比和细节图保留鞋子，换款时按原位替换。</small>
+      <label>整体参考程度<select id="fidelity" aria-describedby="variation shoe-policy"><option selected>70%</option><option>75%</option><option>80%</option></select></label>
+      <small id="variation" aria-live="polite"></small>
+      <small id="shoe-policy">墙面、地板、台面和大件家具不换色。小件装饰可换色、微调款式，品类不变。保留姿势、构图和鞋位，采用均匀自然的平光。</small>
       <div class="ref-pair">
         <label>制作张数<input type="number" min="1" max="50" id="amount" value="1" required></label>
-        <label>场景与穿搭<select id="unify"><option value="each">分别沿用</option><option value="same">跟随首张全身图</option></select></label>
+        <label>人物穿搭<select id="unify"><option value="each">沿用各图穿搭</option><option value="same">跟随首张全身图</option></select></label>
       </div>
       <small id="repeat" hidden></small>
       <label>视觉 Agent<select id="agent-choice" required><option value="">读取中…</option></select></label>

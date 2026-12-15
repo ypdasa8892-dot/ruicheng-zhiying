@@ -177,6 +177,8 @@ async def api_meta() -> dict[str, Any]:
         "categories": list(CATEGORIES),
         "shoe_shapes": mother.SHAPES,
         "mother_pause": True,
+        "keep_shoes": True,
+        "scene_policy": reference.SCENE_POLICY,
         "slots": [{"field": f, "label": lbl} for f, lbl in ANGLE_SLOTS],
     }
 
@@ -724,8 +726,8 @@ class VisualBatch(BaseModel):
     references: list[str] = Field(min_length=1, max_length=50)
     provider: str
     agent: str
-    socks: Literal["bare","plain"]
-    fidelity: Literal[70,75,80]
+    socks: Literal["keep","bare","plain"] = "keep"  # 兼容旧客户端，统一保留鞋位
+    fidelity: Literal[70,75,80] = 70
     color_url: str = ""
     upload_group: str = "全身穿搭"
     unify: bool = False

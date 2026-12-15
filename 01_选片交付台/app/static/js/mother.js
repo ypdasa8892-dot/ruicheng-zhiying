@@ -62,6 +62,11 @@
   }
   $("category").onchange=()=>{ setCategory(); colorUrl=""; sync(); };
   $("sku").onchange=()=>{ syncNavigation($("sku").value); colorUrl=""; sync(); };
+  const guidance={
+    "70%":"加强材质纹理，适当调整大件家具款式。",
+    "75%":"适度调整材质和局部款式。",
+    "80%":"尽量沿用原款式，微调材质细节。"
+  };
   let lastCount=0;
   function sync() {
     const amount=$("amount");
@@ -70,7 +75,7 @@
     amount.min=Math.max(1,picked.size);
     const count=Number(amount.value);
     $("repeat").hidden=!picked.size || count<=picked.size;
-    $("repeat").textContent="按已选顺序轮换 "+picked.size+" 张参考图，每张重新反推并变化构图。";
+    $("repeat").textContent="按已选顺序轮换 "+picked.size+" 张参考图，每张独立反推，保留大景原色和小件品类。";
     $("stats").textContent=uploadMode?uploads.length+" 张上传图":visible().length+" 张可用";
     const needColor=photos.some(t=>picked.has(t.key)&&t.group==="多色对比") && !colorUrl;
     const optional=photos.some(t=>!t.hidden&&t.group==="多色对比");
@@ -86,14 +91,15 @@
     $("selected").textContent="仅看已选 · "+picked.size;
     $("selected").title="每批最多 50 张";
     $("upload-label").hidden=!uploads.some(t=>picked.has(t.key));
-    $("variation").textContent="约 "+(100-parseInt($("fidelity").value))+"% 用于取景、光线和道具变化，比例为创作目标。";
+    const hint=guidance[$("fidelity").value];
+    if ($("variation").textContent!==hint) $("variation").textContent=hint;
     if (!$("workspace").hidden) sessionStorage.setItem(draftKey,JSON.stringify({
       keys:[...picked],uploads,variants,category:$("category").value,sku:$("sku").value,colorUrl,
-      count,unify:$("unify").value,socks:$("socks").value, fidelity:$("fidelity").value, uploadGroup:$("upload-group").value
+      count,unify:$("unify").value, fidelity:$("fidelity").value, uploadGroup:$("upload-group").value
     }));
   }
   $("amount").oninput=sync;
-  for (const id of ["unify","fidelity","socks","upload-group"]) $(id).onchange=sync;
+  for (const id of ["unify","fidelity","upload-group"]) $(id).onchange=sync;
   function toggle(t,b) {
     if (picked.has(t.key)) picked.delete(t.key);
     else if (picked.size>=50) return $("make-error").textContent="单批最多 50 张，可分批制作。";
@@ -243,7 +249,7 @@
     sync();
     try {
       const data=await post("/api/reference-batches",{category:$("category").value,sku_id:Number($("sku").value)||null,
-        provider:$("channel-choice").value,agent:$("agent-choice").value,socks:$("socks").value,
+        provider:$("channel-choice").value,agent:$("agent-choice").value,
         fidelity:parseInt($("fidelity").value),references:refs,set_id:sceneId,variants,unify:$("unify").value==="same",color_url:colorUrl,upload_group:$("upload-group").value});
       sessionStorage.removeItem(draftKey);
       if (params.has("plan")) sessionStorage.removeItem("reference-plan-"+params.get("plan"));
@@ -406,10 +412,7 @@
       $("meter").value=done;
       const agentName=b.settings.agent==="comfyui"?"本机视觉 · Qwen":
         Array.from($("agent-choice").options).find(o=>o.value===b.settings.agent)?.text || b.settings.agent;
-      const people=["全身穿搭","人物姿态","上脚角度"];
-      const policies=[];
-      if (b.items.some(i=>people.includes(i.shot))) policies.push(b.settings.socks==="plain"?"人物穿普通短袜":"人物赤脚");
-      if (b.items.some(i=>!people.includes(i.shot))) policies.push("商品保留原摆位");
+      const policies=b.settings.socks==="keep" ? ["原位保留鞋子","均匀平光"] : ["旧版批次，效果以各图记录为准"];
       $("source-info").textContent=b.settings.agent ? [agentName,"参考 "+b.settings.fidelity+"%",...policies].join("　·　") : "历史母图批次";
       $("retry-panel").hidden=!(finished && failed && b.ref_strategy==="visual");
       if (!$("retry-panel").hidden) {
@@ -477,8 +480,8 @@
   };
   async function init() {
     const [meta,data]=await Promise.all([api("/api/meta"),api(base)]);
-    needsRestart=!meta.mother_pause;
-    if(needsRestart) $("make-error").textContent="后端仍是旧版，请重启「启动交付台」并刷新，再使用保留鞋位和暂停功能。";
+    needsRestart=!meta.mother_pause || !meta.keep_shoes || meta.scene_policy!=="preserve_colors_and_categories";
+    if(needsRestart) $("make-error").textContent="后端仍是旧版，请重启「启动交付台」并刷新，再按新规则制作母图。";
     skus=data.skus;
     for (const c of meta.categories) $("category").add(new Option(c,c));
     for (const s of meta.slots) $("slot").add(new Option(s.label,s.field));
@@ -517,8 +520,7 @@
     if (saved) {
       uploads=saved.uploads;
       $("category").value=saved.category;
-      $("socks").value=saved.socks;
-      $("fidelity").value=saved.fidelity;
+      if (["70%","75%","80%"].includes(saved.fidelity)) $("fidelity").value=saved.fidelity;
       $("upload-group").value=saved.uploadGroup;
     }
     setCategory(saved?.sku??params.get("sku"));
