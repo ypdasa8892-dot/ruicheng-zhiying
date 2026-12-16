@@ -76,6 +76,19 @@ def resolve(conn, sku, keys, mother_id, color_url):
     return prepared
 
 
+BARE_FEET = ("双脚均裸踝穿新鞋。完整去除原袜，包括脚踝袜筒、袜口木耳边和花边，"
+             "小腿至脚踝、脚背、脚跟均为连贯自然的皮肤，直接伸入鞋口，绝不残留袜圈。")
+KEEP_FEET = ("原图穿袜的脚必须全脚穿原袜进新鞋。保留原袜口，从脚踝到整个脚背、脚跟连续包裹同色同纹理的袜面，"
+             "一直伸入新鞋内。浅口、搭带下及后跟开口只露完整袜面，禁止脚踝留袜边而脚背露肤。"
+             "原本裸穿的脚保持裸穿，皮肤连续至鞋内，不加袜边。")
+
+
+def wear_rule(group):
+    if group in ("单款陈列", "细节特写"):
+        return ""
+    return "仅处理原本上脚的鞋。" + KEEP_FEET + "空鞋仍为空鞋，保持开口和内里可见，不补画脚。"
+
+
 def compose(job, sku, urls):
     plan = json.loads(job["shot_plan"])
     group = job["shot_group"]
@@ -84,6 +97,9 @@ def compose(job, sku, urls):
              "<image1>只提供构图、镜头方向、动作与物体位置，去掉旧鞋、文字、水印及边框。",
              "<image2>为目标款实拍，照实还原鞋楦、鞋面、鞋跟、材质与配件。鞋型：" + sku["category"] +
              "。商品核对信息：" + (sku["truth_card"] or "以实拍为准")]
+
+    if wear := wear_rule(group):
+        parts.append(wear)
 
     def add(url, meaning):
         if url and url not in refs:

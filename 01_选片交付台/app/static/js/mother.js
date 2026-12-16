@@ -62,11 +62,7 @@
   }
   $("category").onchange=()=>{ setCategory(); colorUrl=""; sync(); };
   $("sku").onchange=()=>{ syncNavigation($("sku").value); colorUrl=""; sync(); };
-  const guidance={
-    "70%":"加强材质纹理，适当调整大件家具款式。",
-    "75%":"适度调整材质和局部款式。",
-    "80%":"尽量沿用原款式，微调材质细节。"
-  };
+  let guidance={};
   let lastCount=0;
   function sync() {
     const amount=$("amount");
@@ -75,7 +71,7 @@
     amount.min=Math.max(1,picked.size);
     const count=Number(amount.value);
     $("repeat").hidden=!picked.size || count<=picked.size;
-    $("repeat").textContent="按已选顺序轮换 "+picked.size+" 张参考图，每张独立反推，保留大景原色和小件品类。";
+    $("repeat").textContent="按已选顺序轮换 "+picked.size+" 张参考图，每张独立反推，保留原片曝光，同套点缀配色协调。";
     $("stats").textContent=uploadMode?uploads.length+" 张上传图":visible().length+" 张可用";
     const needColor=photos.some(t=>picked.has(t.key)&&t.group==="多色对比") && !colorUrl;
     const optional=photos.some(t=>!t.hidden&&t.group==="多色对比");
@@ -91,7 +87,7 @@
     $("selected").textContent="仅看已选 · "+picked.size;
     $("selected").title="每批最多 50 张";
     $("upload-label").hidden=!uploads.some(t=>picked.has(t.key));
-    const hint=guidance[$("fidelity").value];
+    const hint=guidance[$("fidelity").value] || "";
     if ($("variation").textContent!==hint) $("variation").textContent=hint;
     if (!$("workspace").hidden) sessionStorage.setItem(draftKey,JSON.stringify({
       keys:[...picked],uploads,variants,category:$("category").value,sku:$("sku").value,colorUrl,
@@ -480,7 +476,8 @@
   };
   async function init() {
     const [meta,data]=await Promise.all([api("/api/meta"),api(base)]);
-    needsRestart=!meta.mother_pause || !meta.keep_shoes || meta.scene_policy!=="preserve_colors_and_categories";
+    needsRestart=!meta.mother_pause || !meta.keep_shoes || meta.scene_policy!=="visual_share_tonal_v2";
+    guidance=meta.scene_guidance || {};
     if(needsRestart) $("make-error").textContent="后端仍是旧版，请重启「启动交付台」并刷新，再按新规则制作母图。";
     skus=data.skus;
     for (const c of meta.categories) $("category").add(new Option(c,c));

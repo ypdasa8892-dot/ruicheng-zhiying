@@ -68,6 +68,7 @@ class LocalFixture:
 
     async def swap_shoes(self, **kw):
         self.last_refs = kw["shoe_image_paths"]
+        self.last_negative = kw.get("negative_prompt", "")
         assert kw["model_image_path"] is None and kw["shoe_image_paths"]
         return await self.generate_mother_image("", kw["seed"], kw["out_dir"])
 
@@ -377,6 +378,7 @@ class Studio(unittest.TestCase):
         for name in shot_library.GROUPS:
             job = self.run_one("swap")
             self.assertEqual(job["shot_group"],name)
+            self.assertIn("断袜",self.worker._comfy.last_negative)
             self.assertIn(name,job["prompt_used"])
             self.assertEqual(json.loads(job["shot_plan"])["scene"],"布景0")
             paths = self.worker._comfy.last_refs
@@ -386,6 +388,10 @@ class Studio(unittest.TestCase):
                 self.assertNotIn(color,paths)
             if name == "单款陈列":
                 self.assertIn("不出现人物或脚",job["prompt_used"])
+            if name in ("单款陈列","细节特写"):
+                self.assertNotIn("袜面",job["prompt_used"])
+            else:
+                self.assertIn("伸入新鞋内",job["prompt_used"])
         self.assertEqual(db.get_batch_with_images(batch["id"])["status"],"done")
 
     def test_detail_is_second_reference(self):
@@ -402,7 +408,7 @@ class Studio(unittest.TestCase):
         for field, angle in db.ANGLE_SLOTS:
             job["angle_required"] = angle
             asyncio.run(self.worker.swap(job))
-            for word in ("<image2>","<image3>","重塑鞋楦轮廓","旧鞋跟","鞋底厚度与跟型","扣框","扣针","斜出带尾","外侧镜像","装饰点阵","清透平光"):
+            for word in ("伸入新鞋内","<image2>","<image3>","重塑鞋楦轮廓","旧鞋跟","鞋底厚度与跟型","扣框","扣针","斜出带尾","外侧镜像","装饰点阵","清透平光"):
                 self.assertIn(word,job["prompt_used"])
             primary = "image_angle45" if field == "image_detail" else field
             self.assertEqual([p.stem for p in self.worker._comfy.last_refs], [primary, "image_detail"])
@@ -654,6 +660,7 @@ class Studio(unittest.TestCase):
             self.assertNotIn("后来改的款",job["prompt_used"])
             self.assertIn("原位替换",job["prompt_used"])
             self.assertNotIn("reference_fidelity",seen[-1])
+            self.assertIn("脚踝残留袜筒",seen[-1]["negative_prompt"])
             self.assertEqual(seen[-1]["shoe_image_paths"],[self.shoe])
             self.assertEqual(seen[-1]["base_image_path"].parent,db.UPLOAD_DIR/"mothers")
         self.assertEqual(db.get_batch_with_images(task)["status"],"done")
@@ -717,8 +724,10 @@ class Studio(unittest.TestCase):
         page=self.request("/mother-studio").decode()
         self.assertIn("<option selected>70%</option>",page)
         self.assertNotIn('id="socks"',page)
-        self.assertIn("大件家具不换色",page)
-        self.assertIn("品类不变",page)
+        self.assertIn("大面积或居中的物品保留原色",page)
+        for rule in ("同色系相近色","多件一起调整时配色统一","保持原曝光和地面灰阶"):
+            self.assertIn(rule,page)
+        self.assertEqual(set(self.request("/api/meta")["scene_guidance"]),{"70%","75%","80%"})
         self.assertEqual(self.request("/api/meta")["scene_policy"],ref.SCENE_POLICY)
         upload=self.request("/api/reference-upload",{},file="file")["url"]
         data=dict(category=CAT, references=[upload],provider="comfyui",agent="comfyui")
@@ -732,8 +741,8 @@ class Studio(unittest.TestCase):
                 self.assertIn("保留鞋的占位",instruction)
                 self.assertIn("自然漫射平光",instruction)
                 prompt=ref.compose(obs,dict(group=group),settings,1,obs)
-                for word in ["整体观感与原图约70%相似","手指轻托鞋跟","原鞋占位","不额外遮挡","均匀柔和","自然漫射平光",
-                             "中性白平衡","低反差","接触阴影","不复刻","无字素面"]:
+                for word in ["整体观感与原图约70%相似","只保留原有陈列关系" if group=="单款陈列" else "手指轻托鞋跟","原鞋占位","不额外遮挡","均匀柔和","自然漫射平光",
+                             "中性白平衡","原始灰阶","接触阴影","不复刻","清除文字"]:
                     self.assertIn(word,prompt)
                 self.assertNotRegex(prompt,"侧窗光影|左侧暖色|窗光斜射|镜头略|降低约|赤脚|脱鞋|留白区域|燕麦|浅灰蓝|深色置物架|包包")
                 for word in ["直射光束","斜射窗光","条纹光斑","强对比","硬阴影","过曝高光","死黑","偏色","乱码"]:
@@ -743,13 +752,13 @@ class Studio(unittest.TestCase):
         from app import reference as ref
         obs=dict(景别="近景",视角="侧视",姿势="手指轻托鞋跟",服装="衬衫",场景="桌面",光线="左侧暖色窗光")
         for group in scenes.GROUPS:
-            for pct, cue in [(70,"可见的同色材质"), (75,"适度调整"), (80,"材质的细节变化")]:
+            for pct in (70,75,80):
                 with self.subTest(group=group, fidelity=pct):
                     text=ref.compose(obs,dict(group=group),dict(fidelity=pct),1,None)
                     self.assertEqual(re.findall(r"\d+%",text),[f"{pct}%"])
                     self.assertIn(f"整体观感与原图约{pct}%相似",text)
                     self.assertNotRegex(text,"锁定|距画面四边|完全不变|不移动或缩放|左侧暖色窗光")
-                    for term in (cue,"保留原有固有色","构图关系","手指轻托鞋跟","保留全部原鞋占位",ref.FLAT_LIGHT):
+                    for term in ("保留原有固有色","构图关系","只保留原有陈列关系" if group=="单款陈列" else "手指轻托鞋跟","保留全部原鞋占位",ref.FLAT_LIGHT):
                         self.assertIn(term,text)
 
     def test_legacy_resume_reuses_observation(self):
@@ -802,44 +811,138 @@ class Studio(unittest.TestCase):
         self.assertNotRegex(text,"脚穿|脚背|脚跟隐于|脚趾|暖色调")
         self.assertIn("不能把鞋垫或手指当作脚",ref.instruction_for("人鞋互动"))
 
-    def test_scene_colors_and_prop_categories(self):
-        from app import reference as ref
-        for scene in ("白墙，灰色地板，黑色展示柜，小件为棕色手提包和灰色鞋盒",
-                      "蓝色墙壁，胡桃木桌面，摆放两只花瓶和一册杂志",
-                      "街景，青砖墙与石板路，长椅上放有浅色靠垫"):
-            for pct in (70,75,80):
-                with self.subTest(scene=scene, pct=pct):
-                    obs=dict(景别="中景",视角="正面",姿势="手指轻触鞋跟",服装="长裙",
-                             场景=scene+"，左侧暖色窗光，建议换成金属圆环",光线="斜光")
-                    anchor=dict(obs,场景="紫色砖墙，橙色边柜")
-                    text=ref.compose(obs,dict(group="人物姿态"),dict(fidelity=pct),42,anchor)
-                    self.assertIn(scene,text)
-                    for rule in ("沿用原场景","逐项保留原有固有色","只允许调整款式与材质",
-                                 "保留各自的具体品类","可换色","款式只可轻微调整","不得跨品类替换"):
-                        self.assertIn(rule,text)
-                    self.assertNotRegex(text,"紫色砖墙|橙色边柜|左侧暖色窗光|金属圆环|协调配色|移除闲置|轮换布景")
-        self.assertIn("固有色",ref.instruction_for("单款陈列"))
-        self.assertIn("具体品类",ref.instruction_for("人鞋互动"))
-        self.assertIn("大件家具变色",ref.negative_for("全身穿搭"))
-        self.assertIn("装饰物品类改变",ref.negative_for("单款陈列"))
+    def test_local_scene_schema_and_still_life(self):
+        from app import local_vision, reference as ref
+        self.assertEqual(local_vision.response_schema(False)["properties"]["场景"],{"type":"string"})
+        self.assertEqual(local_vision.response_schema(True)["properties"]["场景"]["required"],["大占比","小占比"])
+        box=dict(物品="鞋盒",位置="居中",固有色="黑色",材质="纸板",面积百分比=20)
+        bag=dict(物品="手提包",位置="左上角",固有色="棕色",材质="皮革",面积百分比=2)
+        scene=local_vision.format_scene({"大占比":[box],"小占比":[bag]})
+        self.assertIn("居中、约20%",scene)
+        self.assertIn("这件手提包",ref.decor_edit(scene,12))
+        misplaced=local_vision.format_scene({"大占比":[bag],"小占比":[dict(box,面积百分比=4)]})
+        corrected=ref.visual_groups(misplaced)
+        self.assertTrue(corrected.startswith("大占比：鞋盒"))
+        self.assertIn("小占比：手提包",corrected)
+        self.assertEqual(ref.visual_groups(corrected),corrected)
+        self.assertIn("这件手提包",ref.decor_edit(misplaced.replace("左上角","右侧黑色台面上"),12))
+        self.assertIn("这件手提包",ref.decor_edit(misplaced,12))
+        self.assertTrue(local_vision.format_scene({"大占比":[box],"小占比":[]}).endswith("小占比：无"))
+        obs=dict(景别="近景",视角="俯视",姿势="两只鞋并排，右手握住鞋跟，手腕处露出衣袖",
+                 服装="无",场景=scene,光线="自然光")
+        text=ref.compose(obs,dict(group="单款陈列"),{},123,None)
+        self.assertIn("两只鞋并排",text)
+        self.assertNotRegex(text,"右手握住|手腕处露出")
+        self.assertIn("右手握住鞋跟",ref.compose(obs,dict(group="人鞋互动"),{},123,None))
 
-    def test_decor_edits_target_only_existing_small_items(self):
+    def test_visual_area_and_position_override_category(self):
         from app import reference as ref
-        for scene in ("灰墙，黑色大件家具，蓝色地砖","无花瓶，未见手提包","疑似陶罐，落地花瓶"):
+        scene="大占比：黑色鞋盒（上方居中、25%）；米色地毯（左侧、30%）；小占比：手提包（左上角、3%）；杂志（右下角、5%）"
+        obs=dict(景别="特写",视角="侧面",姿势="手指轻触鞋跟",服装="无",
+                 场景=scene+"，左侧暖色窗光，建议换成金属圆环",光线="斜光")
+        for pct in (70,75,80):
+            text=ref.compose(obs,dict(group="人鞋互动"),dict(fidelity=pct),42,dict(obs,场景="紫色砖墙"))
+            for rule in (scene,"视觉中心","色相、明度、饱和度不变","同色微调纹理","颜色不可扩散","浅压字母","纸纤维"):
+                self.assertIn(rule,text)
+            self.assertNotRegex(text,"紫色砖墙|左侧暖色窗光|金属圆环|这件鞋盒|不得跨品类|小件装饰")
+        for word in ("大占比","小占比","居中鞋盒","百分比","固有色"):
+            self.assertIn(word,ref.instruction_for("单款陈列"))
+        for word in ("居中鞋盒变色","包面压纹乱码","纯白空白纸卷"):
+            self.assertIn(word,ref.negative_for("单款陈列"))
+
+    def test_decor_edits_require_explicit_secondary_role(self):
+        from app import reference as ref
+        for scene in ("灰墙，小件为黑色鞋盒","大占比：鞋盒；小占比：无",
+                      "大占比：台面；小占比：居中鞋盒（3%）","大占比：台面；小占比：边缘鞋盒（28％）",
+                      "大占比：台面；小占比：疑似陶罐","大占比：手提包；小占比：手提包"):
             self.assertEqual(ref.decor_edit(scene,42),"")
-        edits={ref.decor_edit("米白墙，深色木地板，矮柜上有玻璃花瓶",seed) for seed in range(14)}
-        self.assertGreater(len(edits),1)
-        for edit in edits:
-            self.assertIn("这件花瓶",edit)
-            self.assertNotRegex(edit,"托盘|手提包|木地板|矮柜")
-        self.assertNotIn("新颜色",ref.variation({"场景":"手提包"},dict(group="细节特写"),75,1))
+        for name,choices in [("书本",("杂志","报纸")),("杂志",("书本","报纸")),("报纸",("杂志","书本")),
+                             ("挂饰",("编绳","圆环")),("陶罐",("香薰","摆件")),("小卡片",("折页","便签")),
+                             ("干花",("同色干燥枝叶",)),("手提包",("中性灰近色",)),("鞋盒",("中性灰近色",))]:
+            scene="大占比：深灰色展示台；小占比："+name+"（左上角、约2.5%）"
+            edits=" ".join(ref.decor_edit(scene,i) for i in range(7))
+            for choice in choices:
+                self.assertIn(choice,edits)
+            self.assertIn("相近体量与原位置",edits)
+            self.assertNotIn("展示台",edits)
+            self.assertNotIn("这件"+name,ref.variation({"场景":scene},dict(group="细节特写"),70,2))
+
+    def test_tone_preserves_original_family_across_seeds(self):
+        from app import reference as ref
+        for original, expected in [("深咖","暖灰褐"),("焦糖色","暖灰褐"),("浅驼","暖灰褐"),
+                                   ("灰褐色","暖灰褐"),("黑色","中性灰"),("炭灰","中性灰"),
+                                   ("奶油色","米白"),("白色","米白"),("深蓝","原蓝色系"),
+                                   ("草绿","原绿色系"),("暗红","原红色系")]:
+            with self.subTest(original=original):
+                scene=f"大占比：柜子（背景、约55%、黑色、木质）；小占比：手提包（右侧黑色台面上、约5%、{original}、皮质）"
+                edits={ref.decor_edit(scene,seed) for seed in range(28)}
+                self.assertEqual(len(edits),1)
+                self.assertIn(expected,edits.pop())
+        self.assertEqual(ref.color_family("手提包（左侧、棕色、皮革）"),"棕褐")
+        self.assertEqual(ref.color_family("鞋盒（右侧、浅灰、硬纸板）"),"中性灰")
+        self.assertEqual(ref.color_family("小包（右侧黑色台面上、8%、咖色、皮革）"),"棕褐")
+        for base, tone in [("棕色","棕褐"),("奶油色","米白"),("紫色","中性灰")]:
+            scene=f"大占比：{base}地板（下方、60%）；灰墙（左侧、20%）；小占比：鞋盒（右下角、约3%、未知、纸质）"
+            edit=ref.decor_edit(scene,1)
+            self.assertIn(tone+"近色",edit)
+            self.assertNotRegex(edit,"绿|紫|青|豆沙|粉|蓝")
+
+    def test_multiple_decor_share_one_palette(self):
+        from app import reference as ref
+        large="大占比：墙面（背景、约50%、暖灰、石材）；棕色地板（下方、25%）"
+        self.assertEqual(ref.scene_tone(large),"中性灰")
+        scene=large+"；小占比：棕色手提包（左上角、4%）；咖色挂饰（左侧、1%）；白色书本（右侧、3%）"
+        obs=dict(景别="中景",视角="俯视",姿势="一双鞋",服装="无",场景=scene,光线="明亮通透，整体提亮")
+        for pct in (70,75,80):
+            text=ref.compose(obs,dict(group="单款陈列"),dict(fidelity=pct),5,None)
+            for cue in ("同色系相近色","两件及以上调整共用同一协调色系","中性灰色调为协调基准","原色系不变"):
+                self.assertIn(cue,text)
+            self.assertNotRegex(text,"明亮通透|鼠尾草绿|灰蓝色|豆沙色|雾紫色|深青色")
+        edit=ref.decor_edit(scene,5)
+        self.assertEqual(edit.count("暖灰褐"),2)
+        self.assertIn("这件书本换成折叠报纸，保留原色",edit)
+        self.assertIn("多件点缀共用同一协调色系",edit)
+        self.assertNotIn("这件手提包",ref.variation(obs,dict(group="细节特写"),70,5))
+
+    def test_surface_material_does_not_override_exposure(self):
+        from app import reference as ref
+        scene="大占比：白色展示台面（承托鞋子、约30%、白色、光滑台面）；深灰色鞋盒（右侧、10%）；小占比：白色毛绒垫（右下角、4%）"
+        text=ref.variation({"场景":scene},dict(group="上脚角度"),70,2)
+        self.assertIn("保持原图灰阶",text)
+        self.assertNotIn("白色展示台面",text)
+        self.assertIn("白色毛绒垫",text)
+        self.assertIn("深灰色鞋盒",text)
+        for original in ("米白色台面","暖白色墙面","棕色手提包（白色台面上、3%、棕色、皮革）"):
+            self.assertEqual(ref.surface_tone(original),original)
+
+    def test_flat_light_preserves_exposure(self):
+        from app import reference as ref
+        for text in (ref.INSTRUCTION,ref.FLAT_LIGHT):
+            self.assertNotRegex(text,"明亮通透|低反差")
+            for word in ("整体曝光明度","明暗基调","原始灰阶","漂白地板","拉高浅色表面亮度","自然漫射平光"):
+                self.assertIn(word,text)
+        for word in ("地板过亮","地面漂白","整体提亮过曝","背景泛白","突兀跳色","跨色系杂色"):
+            self.assertIn(word,ref.negative_for("单款陈列"))
+
+    def test_footwear_continuity_and_negative_guidance(self):
+        from app import reference as ref, shot_library, worker
+        for category in ("勃肯/乐福","玛丽珍/浅口单鞋"):
+            for group in ("上脚角度","全身穿搭","人物姿态","套内参考","人鞋互动","多色对比"):
+                job=dict(shot_group=group,shot_plan=json.dumps(dict(visual=True,color="blue")))
+                text,_=ref.final_prompt(job,dict(category=category,truth_card=""),["white"])
+                for rule in ("脚踝","整个脚背","脚跟","同色同纹理","伸入新鞋内","空鞋仍为空鞋"):
+                    self.assertIn(rule,text)
+        for rule in ("袜筒","木耳边","皮肤","不残留袜圈"):
+            self.assertIn(rule,shot_library.BARE_FEET)
+        for rule in ("半截袜子","断袜","脚踝残留袜筒","断层袜圈","露脚背留袜边","袜子与脚背断裂"):
+            self.assertIn(rule,worker.DEFAULT_NEGATIVE_PROMPT)
 
     def test_empty_or_ambiguous_scene(self):
         from app import reference as ref
         for seed in range(10):
             text=ref.variation({"场景":"直射光斑，建议添加花瓶"},dict(group="细节特写"),80,seed)
             self.assertNotRegex(text,"直射光斑|花瓶|协调配色")
-            self.assertIn("没有小件就留空",text)
+            self.assertIn("没有点缀不添加",text)
             self.assertIn("无法判断的物品保持原样",text)
             self.assertIn("不增加道具",text)
 
@@ -849,7 +952,7 @@ class Studio(unittest.TestCase):
         data=dict(category=CAT,references=[upload],provider="comfyui",agent="comfyui",fidelity=80)
         bid=self.request("/api/reference-batches",data)["id"]
         obs=dict(景别="中景",视角="侧面",姿势="抬腿",服装="长裤",场景="黑色书柜，右侧有手提包",光线="柔光")
-        old=dict(observed=obs,fidelity_mode="overall",scene="青瓷砖台面")
+        old=dict(observed=obs,scene_policy="visual_share_v1",scene="青瓷砖台面")
         with db.get_conn() as c:
             c.execute("UPDATE MotherCandidate SET recipe_json=?,prompt_used=? WHERE batch_id=?",
                       (json.dumps(old),"换成青瓷砖台面和金属圆环",bid))
@@ -869,14 +972,21 @@ class Studio(unittest.TestCase):
     def test_reference_workflow_guidance(self):
         from app import reference as ref
         client=ComfyUIClient()
-        neg=ref.negative_for("全身穿搭")
-        for pct,expected in [(70,1.35),(75,1.25),(80,1.15),(None,1)]:
+        from app.worker import DEFAULT_NEGATIVE_PROMPT
+        for pct,expected in [(70,1.35),(75,1.25),(80,1.15),(None,1.2)]:
+            neg=ref.negative_for("全身穿搭") if pct else DEFAULT_NEGATIVE_PROMPT
             graph=client.build_api_prompt(uploaded_images=["scene.png"] if pct else ["base.png","shoe.png"],
                 prompt_text="保留鞋位",negative_prompt=neg,seed=11,reference_fidelity=pct)
             self.assertEqual(graph["62"]["inputs"]["cfg"],expected)
             self.assertEqual(graph["62"]["inputs"]["negative"],["125",1])
             self.assertEqual(graph["125"]["inputs"]["negative_prompt"],neg)
             self.assertEqual(graph["122"]["inputs"]["比例"],"原始比例")
+
+    def test_unrelated_workflows_keep_original_guidance(self):
+        client=ComfyUIClient()
+        for images,neg in [(["base.png"],"模糊"),(["base.png","shoe.png"],"")]:
+            graph=client.build_api_prompt(uploaded_images=images,prompt_text="原工作流",negative_prompt=neg,seed=1)
+            self.assertEqual(graph["62"]["inputs"]["cfg"],1)
 
     def test_product_positions_and_prompt(self):
         from app import reference

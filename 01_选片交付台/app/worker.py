@@ -31,6 +31,7 @@ from comfyui_client import ComfyUIClient, ComfyUIError, DEFAULT_COMFYUI_URL
 ANGLE_LABEL_TO_FIELD = {label: field for field, label in ANGLE_SLOTS}
 
 DEFAULT_NEGATIVE_PROMPT = (
+    "半截袜子，断袜，脚踝残留袜筒，断层袜圈，露脚背留袜边，袜子与脚背断裂，"
     "白边, 画框, 边框, 水印, 文字, logo, 吊牌, 拼图, 多格图, 悬浮鞋底, "
     "多指, 粘连指, 双腿融合, 动态模糊, 畸形脚趾, 第二个人, 深灰波点蝴蝶结旧鞋, "
     "立正僵直站姿, 双臂垂直僵硬, 证件照站姿, 重心后倒悬空蹲, 凭空空气椅子"
@@ -402,6 +403,7 @@ class AsyncBatchWorker:
             detail = ("<image3>为同款局部细节，校准材质、走线和五金。" if len(refs) == 2 else "")
             prompt = (
                 "【参照分工】<image1>只提供人物和环境。<image2>是目标鞋实拍整鞋。" + detail +
+                shot_library.wear_rule(job.get("shot_group")) +
                 "仅以商品实拍图为鞋款唯一依据。商品特征：" + (sku["truth_card"] or "依实拍还原") +
                 "。\n【重塑轮廓】完整移除原鞋和旧鞋跟，在原双脚位置重新构建左右鞋。"
                 "按实拍重塑鞋楦轮廓、鞋头宽度与体积、鞋口深浅、鞋底厚度与跟型，"
@@ -409,8 +411,8 @@ class AsyncBatchWorker:
                 "\n【材质与五金】还原实拍毛绒长短、织物纹理与真实色泽。按实拍还原扣框、扣针、"
                 "穿过扣框的斜出带尾，左右脚外侧镜像，装饰点阵按原有密度和间距随鞋面透视排列，"
                 "每颗轮廓清晰，实拍没有的装饰不得添加。"
-                "\n【锁定画面】保留人物、腿脚位置和朝向、穿搭与袜子、背景、构图及清透平光，"
-                "只有双鞋和鞋底接触阴影可变，前掌与后跟稳稳落地，阴影自然轻柔。")
+                "\n【锁定画面】保留人物、腿脚位置和朝向、服装、背景、构图及清透平光，"
+                "允许鞋口处延续原穿着，双鞋和鞋底接触阴影可变，前掌与后跟稳稳落地，阴影自然轻柔。")
         elif job.get("shot_plan"):
             prompt, refs = shot_library.compose(job, sku, urls)
         else:
@@ -420,6 +422,7 @@ class AsyncBatchWorker:
             else:
                 model_path, profile = get_default_model_asset()
                 prompt = _build_structured_prompt(sku, job, len(refs) > 1, model_profile=profile if model_path else "")
+            prompt = shot_library.BARE_FEET + "\n" + prompt
         job["prompt_used"] = prompt
         engine = Engine(job.get("provider", "comfyui"), self.local_client())
         return await engine.swap_shoes(base_image_path=local(base), model_image_path=model_path,

@@ -354,8 +354,10 @@ class ComfyUIClient:
             if nid in active_image_map:
                 node_inputs["image"] = active_image_map[nid]
             elif nid == 62 and reference_fidelity is not None:
-                # 原 Turbo 图 CFG=1 时负向分支不参与引导。仅参考图改绘小幅提高，保留原采样日程。
+                # 原 Turbo 图 CFG=1 时负向分支不参与引导。母图按相似度分档，换鞋仅在有商品图和负向词时启用引导。
                 node_inputs["cfg"] = {70: 1.35, 75: 1.25, 80: 1.15}[reference_fidelity]
+            elif nid == 62 and len(uploaded_images) > 1 and negative_prompt:
+                node_inputs["cfg"] = 1.2
             elif nid == 67:
                 node_inputs["noise_seed"] = int(seed)
             elif nid == 83:

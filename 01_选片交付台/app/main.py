@@ -179,6 +179,9 @@ async def api_meta() -> dict[str, Any]:
         "mother_pause": True,
         "keep_shoes": True,
         "scene_policy": reference.SCENE_POLICY,
+        "scene_guidance": {"70%": "边缘点缀可换成色系相近的日常物品。",
+                           "75%": "在原色系内适度调整深浅或款式。",
+                           "80%": "尽量沿用原物，只微调局部细节。"},
         "slots": [{"field": f, "label": lbl} for f, lbl in ANGLE_SLOTS],
     }
 
