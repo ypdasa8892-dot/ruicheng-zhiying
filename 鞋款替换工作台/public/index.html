@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f6fa" />
+  <meta name="description" content="睿成智盈 —— 鞋款替换图流水线：白底图建档、参考图套系、批量替换生成、框选返修、打包导出" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>睿成智盈</title>
+  <link rel="stylesheet" href="/css/app.css" />
+  <!-- 品牌图标做 favicon：ICO 兼容性最好，再加 PNG 兜底 -->
+  <link rel="icon" href="/img/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="/img/logo-128.png" />
+  <link rel="apple-touch-icon" href="/img/logo-256.png" />
+</head>
+<body>
+  <!-- 首屏加载遮罩：JS 初始化完成后移除，避免白屏闪烁 -->
+  <div id="boot" class="boot">
+    <div class="boot-inner">
+      <div class="boot-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 5h18v14H3z" />
+          <path d="M8.5 11a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />
+          <path d="M21 15l-5-5-9 9" />
+        </svg>
+      </div>
+      <div class="boot-text">正在加载工作台…</div>
+    </div>
+  </div>
+
+  <!-- 应用根节点：登录页 / 主框架都由 app.js 渲染到这里 -->
+  <div id="app" class="app-root"></div>
+
+  <!-- 全局挂载点：toast 容器、模态框等由 ui.js 动态插入 body -->
+
+  <noscript>
+    <div class="noscript">工作台需要启用 JavaScript 才能使用，请在你的浏览器设置中开启后刷新页面。</div>
+  </noscript>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
