@@ -1,0 +1,17 @@
+﻿node_modules
+data
+data-v2-runtime
+tmp
+dist
+图标
+测试素材
+.env
+*.log
+.DS_Store
+$extract
+$scan
+$tmp
+scripts/test-vision-lightbox.mjs
+scripts/verify-launcher.mjs
+scripts/verify-pack.mjs
+test-thumb.mjs
