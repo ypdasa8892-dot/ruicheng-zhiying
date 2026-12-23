@@ -1,9 +1,0 @@
-node_modules
-data
-tmp
-.env
-*.log
-.git
-.DS_Store
-docs
-README.md
